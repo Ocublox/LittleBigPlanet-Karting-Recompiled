@@ -29,7 +29,10 @@ def main() -> None:
     a = ap.parse_args()
     sj = "func_%08X" % int(a.setjmp, 16)
     lj = "func_%08X" % int(a.longjmp, 16)
-    header = os.path.abspath(os.path.join(os.path.dirname(__file__), "lbpk_setjmp.h")).replace("\\", "/")
+    # A bare name: port/ is on the build's include path (port/CMakeLists.txt),
+    # so the generated files do not depend on where the repo lives.
+    header = "lbpk_setjmp.h"
+    old_inc = re.compile(r'^#include "[^"\r\n]*[\\/]lbpk_setjmp\.h"(?=\r?$)', re.M)
 
     call_re = re.compile(r"\b" + sj + r"\(ctx\); DRAIN_TRAMPOLINE\(ctx\);")
     lj_def = "void %s(ppu_context* ctx) {" % lj
@@ -37,6 +40,11 @@ def main() -> None:
     for f in sorted(glob.glob(os.path.join(a.recomp_dir, "ppu_recomp_[0-9]*.cpp"))):
         raw = open(f, "rb").read().decode("utf-8", "surrogateescape")
         if MARK in raw:
+            # patched earlier with an absolute include path: make it a bare name
+            fixed = old_inc.sub('#include "' + header + '"', raw, count=1)
+            if fixed != raw:
+                open(f, "wb").write(fixed.encode("utf-8", "surrogateescape"))
+                print("include made path-free:", os.path.basename(f))
             continue
         crlf = "\r\n" in raw[:4000]
         s = raw.replace("\r\n", "\n") if crlf else raw

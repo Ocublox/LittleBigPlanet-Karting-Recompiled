@@ -49,6 +49,20 @@ checked.
 
 Game files are never committed (see `.gitignore`).
 
+**Paths.** Nothing machine-specific is hard-coded; `<build>` in this README is
+the work folder. Two environment variables set where things are:
+
+| Variable | Meaning | Default |
+|----------|---------|---------|
+| `LBPK_BUILD_DIR` | The work folder above | a folder named `LBPKBuild` next to this repository |
+| `RPCS3_DIR` | An RPCS3 install with the game (`dev_hdd0`) and firmware (`dev_flash`) | `C:\Program Files\RPCS3` |
+
+The scripts read them through `port/lbpk_paths.py` / `port/lbpk_paths.ps1`,
+`port/build.cmd` and `port/run.cmd`. The game itself finds its work folder as
+the folder above its exe (`<build>\build\LBPKRecomp.exe`). A junction named
+`LBPKBuild` next to the repo pointing at an existing work folder also works;
+`build.cmd` resolves it so CMake keeps one spelling of the path.
+
 ## Rebuild from nothing
 
 Prerequisites: Python 3.12, CMake, Ninja, VS 2022 Build Tools with clang-cl and

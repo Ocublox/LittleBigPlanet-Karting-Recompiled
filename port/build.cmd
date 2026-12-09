@@ -18,10 +18,12 @@ rem Lifted libsre (firmware LLE); leave the directory empty/missing for HLE SPUR
 set "PRX=%LBPK_BUILD_DIR%\recomp_prx"
 
 rem Visual Studio's x64 build environment: VCVARS if set, else the newest
-rem install with the C++ tools, found with vswhere.
-if not defined VCVARS (
-  for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VCVARS=%%i\VC\Auxiliary\Build\vcvars64.bat"
-)
+rem install that has the C++ tools AND clang-cl ("C++ Clang tools for
+rem Windows"), found with vswhere. (No parenthesised block: the ")" in
+rem %ProgramFiles(x86)% would end it early.)
+set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+if not defined VCVARS for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 Microsoft.VisualStudio.Component.VC.Llvm.Clang -property installationPath`) do set "VCVARS=%%i\VC\Auxiliary\Build\vcvars64.bat"
+if not defined VCVARS echo Visual Studio with the C++ Clang tools not found: set VCVARS to its vcvars64.bat & exit /b 1
 call "%VCVARS%" >nul || exit /b 1
 set "PATH=%ProgramFiles%\CMake\bin;%LOCALAPPDATA%\Microsoft\WinGet\Links;%PATH%"
 
