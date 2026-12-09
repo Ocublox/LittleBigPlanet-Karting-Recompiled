@@ -1,7 +1,7 @@
 """Emit a lifted PRX's export table as C for runtime/prx/prx_loader.
 
-    python gen_prx_exports.py D:/LBPKBuild/libsre/libsre_exports.json \
-        --prefix libsre --out D:/LBPKBuild/recomp_prx/libsre_exports.c
+    python gen_prx_exports.py <build>/libsre/libsre_exports.json \
+        --prefix libsre --out <build>/recomp_prx/libsre_exports.c
 
 Input is lift_prx.py's <name>_exports.json ({"base", "exports": {lib:
 {nid: opd_ea}}}). The loader wants base-0 vaddrs (it adds the load base

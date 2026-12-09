@@ -16,9 +16,11 @@ USRDIR/
 # ps3recomp is its own git checkout
 tools/ps3recomp/
 
-# Generated / build output (lives on D:\LBPKBuild, but just in case)
+# Generated / build output (lives in the work folder, LBPK_BUILD_DIR, but just in case)
 recompiled/
 build/
 out/
 vfs/
 analysis/*.png
+__pycache__/
+*.pyc

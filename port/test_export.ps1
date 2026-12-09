@@ -1,5 +1,7 @@
 # Test: rebinding through the Key Bindings window, and scene export early in boot.
-param([string]$OutDir = "D:\LBPKBuild\shots_menu")
+param([string]$OutDir = "")
+. "$PSScriptRoot\lbpk_paths.ps1"   # $LbpkBuild, $Rpcs3Dir (LBPK_BUILD_DIR / RPCS3_DIR)
+if (-not $OutDir) { $OutDir = Join-Path $LbpkBuild 'shots_menu' }
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 Add-Type @"
@@ -9,15 +11,15 @@ public static class W {
   [DllImport("user32.dll", CharSet=CharSet.Ansi)] public static extern IntPtr FindWindow(string c, IntPtr t);
 }
 "@
-$ini = "D:\LBPKBuild\build\lbpk_settings.ini"
+$ini = "$LbpkBuild\build\lbpk_settings.ini"
 Remove-Item $ini -ErrorAction SilentlyContinue
-Remove-Item D:\LBPKBuild\build\exports -Recurse -ErrorAction SilentlyContinue
-$env:PS3_VFS_ROOT  = "D:\LBPKBuild\vfs"
-$env:PS3_HDD1_ROOT = "D:\LBPKBuild\vfs\cache"
-$env:PS3_DEV_FLASH = "C:\Program Files\RPCS3\dev_flash"
-$p = Start-Process -FilePath "D:\LBPKBuild\build\LBPKRecomp.exe" -ArgumentList "D:\LBPKBuild\EBOOT.elf" `
-     -WorkingDirectory "D:\LBPKBuild" -PassThru `
-     -RedirectStandardOutput "D:\LBPKBuild\run.out.log" -RedirectStandardError "D:\LBPKBuild\run.err.log"
+Remove-Item $LbpkBuild\build\exports -Recurse -ErrorAction SilentlyContinue
+$env:PS3_VFS_ROOT  = "$LbpkBuild\vfs"
+$env:PS3_HDD1_ROOT = "$LbpkBuild\vfs\cache"
+$env:PS3_DEV_FLASH = "$Rpcs3Dir\dev_flash"
+$p = Start-Process -FilePath "$LbpkBuild\build\LBPKRecomp.exe" -ArgumentList "$LbpkBuild\EBOOT.elf" `
+     -WorkingDirectory "$LbpkBuild" -PassThru `
+     -RedirectStandardOutput "$LbpkBuild\run.out.log" -RedirectStandardError "$LbpkBuild\run.err.log"
 $WM_COMMAND = 0x0111; $WM_KEYDOWN = 0x0100
 for ($t = 2; $t -le 24; $t += 2) {
   Start-Sleep -Seconds 2

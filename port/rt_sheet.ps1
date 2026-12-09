@@ -1,7 +1,8 @@
 # Contact sheet of one rsxcap frame: the backbuffer and every render target,
 # scaled into labelled tiles, saved as <frame dir>\sheet.png.
-#   powershell -File rt_sheet.ps1 D:\LBPKBuild\race1\frame_03 [-Cols 6] [-Tile 256]
+#   powershell -File rt_sheet.ps1 <build>\race1\frame_03 [-Cols 6] [-Tile 256]
 param([Parameter(Mandatory)][string]$Dir, [int]$Cols = 6, [int]$Tile = 256)
+. "$PSScriptRoot\lbpk_paths.ps1"   # $LbpkBuild, $Rpcs3Dir (LBPK_BUILD_DIR / RPCS3_DIR)
 Add-Type -AssemblyName System.Drawing
 $files = @(Get-ChildItem $Dir -Filter *.bmp | Sort-Object Name)
 $rows = [Math]::Ceiling($files.Count / $Cols)

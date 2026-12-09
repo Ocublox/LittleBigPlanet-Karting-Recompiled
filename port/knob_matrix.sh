@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Run the game once per diagnostic configuration and report the flip count at
-# 22 s (the freeze leaves it at 8). Results: D:/LBPKBuild/knob_matrix.txt
-cd /d/LBPKBuild || exit 1
-out=/d/LBPKBuild/knob_matrix.txt
+# 22 s (the freeze leaves it at 8). Results: $LBPK_BUILD_DIR/knob_matrix.txt
+# LBPK_BUILD_DIR defaults to a folder named LBPKBuild next to this repository.
+here="$(cd "$(dirname "$0")" && pwd)"
+build="${LBPK_BUILD_DIR:-$(cd "$here/../.." && pwd)/LBPKBuild}"
+cd "$build" || exit 1
+out="$build/knob_matrix.txt"
 : > "$out"
 run() {
     label="$1"; shift
     env "$@" PS3_DUMP_AT=22 powershell -NoProfile -ExecutionPolicy Bypass \
-        -File "D:\LBPKRecomp\port\run_and_shoot.ps1" \
-        -Seconds 24 -Shots 1 -OutDir "D:\\LBPKBuild\\shots_exp\\$label" > /dev/null 2>&1
+        -File "$(cygpath -w "$here/run_and_shoot.ps1" 2>/dev/null || echo "$here/run_and_shoot.ps1")" \
+        -Seconds 24 -Shots 1 -OutDir "$build/shots_exp/$label" > /dev/null 2>&1
     cp run.err.log "knob_$label.err.log"
     flips=$(grep -o "\[dump\] t=22s flips=[0-9]*" run.err.log | grep -o "[0-9]*$")
     rets=$(grep -c "RETURNED rc=0" run.err.log)

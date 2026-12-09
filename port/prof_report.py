@@ -10,6 +10,7 @@ import bisect
 import re
 import sys
 from collections import Counter
+import lbpk_paths   # LBPK_BUILD_DIR / RPCS3_DIR (see lbpk_paths.py)
 
 opts = sys.argv[1:]
 args = [a for i, a in enumerate(opts)
@@ -17,7 +18,7 @@ args = [a for i, a in enumerate(opts)
 top = int(opts[opts.index('--top') + 1]) if '--top' in opts else 25
 min_pct = float(opts[opts.index('--min-pct') + 1]) if '--min-pct' in opts else 1.0
 prof = args[0]
-mapf = args[1] if len(args) > 1 else r'D:\LBPKBuild\build\LBPKRecomp.map'
+mapf = args[1] if len(args) > 1 else lbpk_paths.build("build", "LBPKRecomp.map")
 
 base = 0x140000000
 syms = []

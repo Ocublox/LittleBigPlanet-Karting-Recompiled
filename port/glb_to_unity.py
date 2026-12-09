@@ -1,6 +1,6 @@
 """Copy exported LBPK models into a Unity project as .gltf + shared textures.
 
-    py glb_to_unity.py <unity project> <pack folder> [<pack folder> ...] [--lods] [--src D:/LBPKBuild/export/models]
+    py glb_to_unity.py <unity project> <pack folder> [<pack folder> ...] [--lods] [--src <build>/export/models]
 
 export_models.py writes one self-contained .glb per model, and the same
 texture is embedded again in every model that uses it (the road pack is 228 MB
@@ -21,11 +21,12 @@ import os
 import re
 import struct
 import sys
+import lbpk_paths   # LBPK_BUILD_DIR / RPCS3_DIR (see lbpk_paths.py)
 
 ap = argparse.ArgumentParser()
 ap.add_argument("project")
 ap.add_argument("packs", nargs="+")
-ap.add_argument("--src", default=r"D:\LBPKBuild\export\models")
+ap.add_argument("--src", default=lbpk_paths.build("export", "models"))
 ap.add_argument("--lods", action="store_true")
 a = ap.parse_args()
 

@@ -1,6 +1,8 @@
 # Drive the Settings/Tools menu by message, for testing:
 # opens Key Bindings + Graphics, exports .glb and .gltf, screenshots everything.
-param([int]$WaitBoot = 20, [string]$OutDir = "D:\LBPKBuild\shots_menu")
+param([int]$WaitBoot = 20, [string]$OutDir = "")
+. "$PSScriptRoot\lbpk_paths.ps1"   # $LbpkBuild, $Rpcs3Dir (LBPK_BUILD_DIR / RPCS3_DIR)
+if (-not $OutDir) { $OutDir = Join-Path $LbpkBuild 'shots_menu' }
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 Add-Type -AssemblyName System.Drawing
@@ -26,12 +28,12 @@ function Shot([IntPtr]$h, [string]$name) {
 }
 function Title([IntPtr]$h) { $sb = New-Object System.Text.StringBuilder 512; [W]::GetWindowText($h, $sb, 512) | Out-Null; $sb.ToString() }
 
-$env:PS3_VFS_ROOT  = "D:\LBPKBuild\vfs"
-$env:PS3_HDD1_ROOT = "D:\LBPKBuild\vfs\cache"
-$env:PS3_DEV_FLASH = "C:\Program Files\RPCS3\dev_flash"
-$p = Start-Process -FilePath "D:\LBPKBuild\build\LBPKRecomp.exe" -ArgumentList "D:\LBPKBuild\EBOOT.elf" `
-     -WorkingDirectory "D:\LBPKBuild" -PassThru `
-     -RedirectStandardOutput "D:\LBPKBuild\run.out.log" -RedirectStandardError "D:\LBPKBuild\run.err.log"
+$env:PS3_VFS_ROOT  = "$LbpkBuild\vfs"
+$env:PS3_HDD1_ROOT = "$LbpkBuild\vfs\cache"
+$env:PS3_DEV_FLASH = "$Rpcs3Dir\dev_flash"
+$p = Start-Process -FilePath "$LbpkBuild\build\LBPKRecomp.exe" -ArgumentList "$LbpkBuild\EBOOT.elf" `
+     -WorkingDirectory "$LbpkBuild" -PassThru `
+     -RedirectStandardOutput "$LbpkBuild\run.out.log" -RedirectStandardError "$LbpkBuild\run.err.log"
 Start-Sleep -Seconds $WaitBoot
 $p.Refresh(); $h = $p.MainWindowHandle
 "game title: $(Title $h)"

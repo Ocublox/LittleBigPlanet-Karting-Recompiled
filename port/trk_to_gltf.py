@@ -1,7 +1,7 @@
 """Rebuild a track's placed scenery from its .TRK file as one glTF scene.
 
-    py trk_to_gltf.py <TRACK.TRK | decompressed .bin> [--out D:/LBPKBuild/export/tracks]
-                      [--data <USRDIR/DATA>] [--models D:/LBPKBuild/export/models] [--all]
+    py trk_to_gltf.py <TRACK.TRK | decompressed .bin> [--out <build>/export/tracks]
+                      [--data <USRDIR/DATA>] [--models <build>/export/models] [--all]
 
 A .TRK is QCMP-compressed (ufg's decompressor unpacks it) and holds UFG chunks,
 big-endian, each [u32 type, u32 chunk size, u32 data size, u32 pad] + data, with
@@ -24,7 +24,7 @@ column-major layout as is), each holding a copy of the exported model's node
 tree; meshes and materials are shared. Models come from export_models.py's
 output. Feed the result to glb_to_unity.py like any pack:
 
-    py glb_to_unity.py <unity project> TRACK_<NAME> --src D:/LBPKBuild/export/tracks
+    py glb_to_unity.py <unity project> TRACK_<NAME> --src <build>/export/tracks
 
 Not included: the road surface and the terrain, which the game generates at
 load from the track splines (TRACK_DEFINITION) and terrain data, and Track
@@ -38,13 +38,14 @@ import os
 import struct
 import subprocess
 import sys
+import lbpk_paths   # LBPK_BUILD_DIR / RPCS3_DIR (see lbpk_paths.py)
 
 ap = argparse.ArgumentParser()
 ap.add_argument("trk")
-ap.add_argument("--out", default=r"D:\LBPKBuild\export\tracks")
+ap.add_argument("--out", default=lbpk_paths.build("export", "tracks"))
 ap.add_argument("--data", default="", help="the game's USRDIR/DATA; default: the DATA folder the track file is in")
-ap.add_argument("--models", default=r"D:\LBPKBuild\export\models")
-ap.add_argument("--decompressor", default=r"D:\LBPKBuild\ufg\decompressor\target\ufg-decompressor-0.1.jar")
+ap.add_argument("--models", default=lbpk_paths.build("export", "models"))
+ap.add_argument("--decompressor", default=lbpk_paths.build("ufg", "decompressor", "target", "ufg-decompressor-0.1.jar"))
 ap.add_argument("--all", action="store_true", help="keep invisible Track Studio gadgets")
 ap.add_argument("--road-pack", default="ROADS_ROADS", help="exported pack holding the road pieces")
 ap.add_argument("--road-style", default="", help="piece names RD_<style>_MID_01 / RO_<style>_MID_01; default: the style named in the most used THEMES_ pack (THEGARDENS -> GARDEN)")
@@ -74,7 +75,7 @@ a = ap.parse_args()
 if not a.data:
     _p = os.path.abspath(a.trk).replace("/", os.sep).split(os.sep)
     _i = max((k for k, x in enumerate(_p) if x.upper() == "DATA"), default=-1)
-    a.data = os.sep.join(_p[:_i + 1]) if _i > 0 else r"C:\Program Files\RPCS3\dev_hdd0\game\NPUA80848\USRDIR\DATA"
+    a.data = os.sep.join(_p[:_i + 1]) if _i > 0 else lbpk_paths.GAME_DATA
 
 OBJECT, NODE, SCENE_MODEL, MODEL_DATA = 0x9B4B3EA8, 0x40836EF7, 0xA0EA6E2E, 0x6DF963B3
 GADGETS = ("GDGT_", "SND_", "AI_", "LOGICGATE", "NULLMOTOR", "MOTOR_", "PISTONMOTOR", "HINGEMOTOR",

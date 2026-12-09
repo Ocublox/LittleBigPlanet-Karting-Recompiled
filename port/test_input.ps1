@@ -1,6 +1,8 @@
 # Boot the game, then press keys in its window and screenshot after each.
-#   powershell -File test_input.ps1 [-Boot 20] [-Keys "Z,X"] [-OutDir D:\LBPKBuild\shots_input]
-param([int]$Boot = 20, [string]$Keys = "Z,X", [string]$OutDir = "D:\LBPKBuild\shots_input")
+#   powershell -File test_input.ps1 [-Boot 20] [-Keys "Z,X"] [-OutDir <build>\shots_input]
+param([int]$Boot = 20, [string]$Keys = "Z,X", [string]$OutDir = "")
+. "$PSScriptRoot\lbpk_paths.ps1"   # $LbpkBuild, $Rpcs3Dir (LBPK_BUILD_DIR / RPCS3_DIR)
+if (-not $OutDir) { $OutDir = Join-Path $LbpkBuild 'shots_input' }
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 Add-Type -AssemblyName System.Drawing
@@ -28,8 +30,8 @@ function Press([IntPtr]$h, [string]$k) {
   [W]::keybd_event($vk, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 250
   [W]::keybd_event($vk, 0, 2, [UIntPtr]::Zero)
 }
-$env:PS3_VFS_ROOT = "D:\LBPKBuild\vfs"; $env:PS3_HDD1_ROOT = "D:\LBPKBuild\vfs\cache"; $env:PS3_DEV_FLASH = "C:\Program Files\RPCS3\dev_flash"
-$p = Start-Process D:\LBPKBuild\build\LBPKRecomp.exe -ArgumentList D:\LBPKBuild\EBOOT.elf -WorkingDirectory D:\LBPKBuild -PassThru -RedirectStandardOutput D:\LBPKBuild\run.out.log -RedirectStandardError D:\LBPKBuild\run.err.log
+$env:PS3_VFS_ROOT = "$LbpkBuild\vfs"; $env:PS3_HDD1_ROOT = "$LbpkBuild\vfs\cache"; $env:PS3_DEV_FLASH = "$Rpcs3Dir\dev_flash"
+$p = Start-Process $LbpkBuild\build\LBPKRecomp.exe -ArgumentList $LbpkBuild\EBOOT.elf -WorkingDirectory $LbpkBuild -PassThru -RedirectStandardOutput $LbpkBuild\run.out.log -RedirectStandardError $LbpkBuild\run.err.log
 Start-Sleep -Seconds $Boot
 $p.Refresh(); $h = $p.MainWindowHandle
 Shot $h "00_before.png"

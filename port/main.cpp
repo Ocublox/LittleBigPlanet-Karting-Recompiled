@@ -862,9 +862,10 @@ static LONG CALLBACK lbpk_crash_handler(PEXCEPTION_POINTERS ep)
 
 /* LBPKRecomp: a crash nobody handled (the guest-VM commit handler and the
  * reporter above both pass on it). Say where, and write a minidump to
- * $PS3_CRASH_DIR (default D:\LBPKBuild\crashes) so an intermittent crash
- * leaves evidence. rip is an exe offset; py port/prof_report.py's map file
- * (build/LBPKRecomp.map) names the function. */
+ * $PS3_CRASH_DIR (default <work folder>\crashes: $LBPK_BUILD_DIR, else the
+ * folder above the exe's, which is <work folder>\build) so an intermittent
+ * crash leaves evidence. rip is an exe offset; py port/prof_report.py's map
+ * file (build/LBPKRecomp.map) names the function. */
 static LONG WINAPI lbpk_unhandled(PEXCEPTION_POINTERS ep)
 {
     static volatile LONG once = 0;
@@ -873,7 +874,18 @@ static LONG WINAPI lbpk_unhandled(PEXCEPTION_POINTERS ep)
     const uintptr_t rip = (uintptr_t)ep->ExceptionRecord->ExceptionAddress;
     static char buf[512];
     const char* dir = getenv("PS3_CRASH_DIR");
-    if (!dir || !*dir) dir = "D:\\LBPKBuild\\crashes";
+    static char defdir[MAX_PATH + 16];
+    if (!dir || !*dir) {
+        const char* work = getenv("LBPK_BUILD_DIR");
+        if (work && *work) wsprintfA(defdir, "%s\\crashes", work);
+        else {
+            GetModuleFileNameA(NULL, defdir, MAX_PATH);
+            char* s = strrchr(defdir, '\\'); if (s) *s = 0;          /* <work>\build */
+            s = strrchr(defdir, '\\'); if (s) *s = 0;                /* <work> */
+            lstrcatA(defdir, "\\crashes");
+        }
+        dir = defdir;
+    }
     CreateDirectoryA(dir, NULL);
     SYSTEMTIME st; GetLocalTime(&st);
     static char path[600];

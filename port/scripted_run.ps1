@@ -1,7 +1,7 @@
 # Focus-free test run: scripted pad input (PAD_SCRIPT) plus exact backbuffer
 # captures (RSX_CAP), converted to PNG. Works while you use the PC.
 #   powershell -File scripted_run.ps1 [-Seconds 60] [-Pad "18:0x4000,24:0x4000"]
-#                                     [-Cap "1000:20:150"] [-OutDir D:\LBPKBuild\scripted]
+#                                     [-Cap "1000:20:150"] [-OutDir <build>\scripted]
 # -Pad: "<second>:<mask>,..." (CROSS 0x4000, CIRCLE 0x2000, START 0x0008,
 #        UP 0x0010, DOWN 0x0040, LEFT 0x0080, RIGHT 0x0020).
 # -Cap: "<first frame>:<count>:<stride>" (about 60 frames per second).
@@ -9,9 +9,13 @@
 #         and skips the intro movie. CROSS also accelerates in a race.
 # Any other env vars set before calling (FP_OUT, TEX_NOCACHE, ...) carry over.
 param([int]$Seconds = 60, [string]$Pad = "", [string]$Cap = "1000:20:150",
-      [string]$OutDir = "D:\LBPKBuild\scripted", [int]$Every = 5, [switch]$SpamX, [switch]$NoShots,
-      [string]$WorkDir = "D:\LBPKBuild\testrun", [string]$Spam = "", [switch]$Debug,
-      [string]$Log = "D:\LBPKBuild\run")
+      [string]$OutDir = "", [int]$Every = 5, [switch]$SpamX, [switch]$NoShots,
+      [string]$WorkDir = "", [string]$Spam = "", [switch]$Debug,
+      [string]$Log = "")
+. "$PSScriptRoot\lbpk_paths.ps1"   # $LbpkBuild, $Rpcs3Dir (LBPK_BUILD_DIR / RPCS3_DIR)
+if (-not $OutDir) { $OutDir = Join-Path $LbpkBuild 'scripted' }
+if (-not $WorkDir) { $WorkDir = Join-Path $LbpkBuild 'testrun' }
+if (-not $Log) { $Log = Join-Path $LbpkBuild 'run' }
 # -Log: prefix of the game's output files (<Log>.out.log, <Log>.err.log). Give each
 # tester its own so a run started right after yours cannot overwrite them.
 # -Debug: launch with -debug (Tools menu, debug-only features), as port\run.cmd -debug does.
@@ -21,8 +25,8 @@ param([int]$Seconds = 60, [string]$Pad = "", [string]$Cap = "1000:20:150",
 $ErrorActionPreference = "Stop"
 if (Test-Path $OutDir) { Remove-Item -Recurse -Force $OutDir }
 # -WorkDir: the game's working directory. Its save data lives in <WorkDir>\gamedata, so
-# test runs default to D:\LBPKBuild\testrun (a profile of their own) and never touch the
-# save port\run.cmd plays with (D:\LBPKBuild\gamedata). Delete <WorkDir>\gamedata for a
+# test runs default to <build>\testrun (a profile of their own) and never touch the
+# save port\run.cmd plays with (<build>\gamedata). Delete <WorkDir>\gamedata for a
 # fresh profile (first boot -> the tutorial race).
 New-Item -ItemType Directory -Force $WorkDir | Out-Null
 # SPU assertion halts: always keep the local store and registers (first 4 per run).
@@ -30,15 +34,15 @@ if (-not $env:SPU_HALT_DUMP) { $env:SPU_HALT_DUMP = (Join-Path $OutDir 'spu_halt
 New-Item -ItemType Directory -Force $env:SPU_HALT_DUMP | Out-Null
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 Add-Type -AssemblyName System.Drawing
-$env:PS3_VFS_ROOT  = "D:\LBPKBuild\vfs"
-$env:PS3_HDD1_ROOT = "D:\LBPKBuild\vfs\cache"
-$env:PS3_DEV_FLASH = "C:\Program Files\RPCS3\dev_flash"
+$env:PS3_VFS_ROOT  = "$LbpkBuild\vfs"
+$env:PS3_HDD1_ROOT = "$LbpkBuild\vfs\cache"
+$env:PS3_DEV_FLASH = "$Rpcs3Dir\dev_flash"
 $env:RSX_CAP = $Cap; $env:RSX_CAP_DIR = $OutDir
 if ($Pad) { $env:PAD_SCRIPT = $Pad }
 if ($Spam) { $env:PAD_SPAM = $Spam }
 elseif ($SpamX) { $env:PAD_SPAM = "0x4000" } elseif (Test-Path Env:PAD_SPAM) { Remove-Item Env:PAD_SPAM }
-$gameArgs = @("D:\LBPKBuild\EBOOT.elf"); if ($Debug) { $gameArgs += "-debug" }
-$p = Start-Process -FilePath "D:\LBPKBuild\build\LBPKRecomp.exe" -ArgumentList $gameArgs `
+$gameArgs = @("$LbpkBuild\EBOOT.elf"); if ($Debug) { $gameArgs += "-debug" }
+$p = Start-Process -FilePath "$LbpkBuild\build\LBPKRecomp.exe" -ArgumentList $gameArgs `
      -WorkingDirectory $WorkDir -PassThru `
      -RedirectStandardOutput "$Log.out.log" -RedirectStandardError "$Log.err.log"
 Add-Type @"

@@ -3,7 +3,7 @@
 See lbpk_setjmp.h for why. Run after every relift (idempotent), after
 mark_huge_optnone.py:
 
-    python patch_setjmp.py D:/LBPKBuild/recompiled [--setjmp E65940] [--longjmp E65A64]
+    python patch_setjmp.py <build>/recompiled [--setjmp E65940] [--longjmp E65A64]
 
 Rewrites:
   ... func_<setjmp>(ctx); DRAIN_TRAMPOLINE(ctx);

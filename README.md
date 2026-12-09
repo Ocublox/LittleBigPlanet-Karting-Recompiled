@@ -43,7 +43,7 @@ checked.
 | `port/mark_huge_optnone.py` | Post-lift step, see below |
 | `port/ps3recomp-lbpk.patch` | Our changes to ps3recomp (also applied in `tools/ps3recomp`) |
 | `tools/ps3recomp/` | ps3recomp checkout (upstream `de4f090`, 2026-11-06) + the patch |
-| `D:\LBPKBuild\` | Everything large, kept out of OneDrive: `EBOOT.elf`, `out/`, `recompiled/` (lifted PPU), `spu/` (lifted SPU), `build/`, `vfs/` |
+| `<build>\` | Everything large (the work folder, `LBPK_BUILD_DIR`; default a folder named LBPKBuild next to the repo): `EBOOT.elf`, `out/`, `recompiled/` (lifted PPU), `spu/` (lifted SPU), `build/`, `vfs/` |
 
 Game files are never committed (see `.gitignore`).
 
@@ -54,25 +54,25 @@ the Windows 11 SDK, and RPCS3 with the game installed plus your own license.
 
 1. **Decrypt** with RPCS3: *Utilities → Decrypt PS3 Binaries* on
    `dev_hdd0\game\NPUA80848\USRDIR\EBOOT.BIN`, then copy the resulting
-   `EBOOT.elf` to `D:\LBPKBuild\EBOOT.elf`.
+   `EBOOT.elf` to `<build>\EBOOT.elf`.
 2. **ps3recomp**: clone it into `tools/ps3recomp`, run `git apply ../../port/ps3recomp-lbpk.patch`,
    create `.venv` and `pip install -r requirements.txt`.
 3. **Load + lift PPU** (run from `tools/ps3recomp`, with `py` = `.venv\Scripts\python.exe`):
    ```
-   py tools/ppu_loader.py D:/LBPKBuild/EBOOT.elf -o D:/LBPKBuild/out
-   py tools/ppu_lifter.py D:/LBPKBuild/EBOOT.elf --functions D:/LBPKBuild/out/EBOOT.functions.json --hle-stubs D:/LBPKBuild/out/EBOOT.imports.json --code-end 0x115AAE4 --output D:/LBPKBuild/recompiled
-   py ../../port/mark_huge_optnone.py D:/LBPKBuild/recompiled
-   py ../../port/patch_setjmp.py D:/LBPKBuild/recompiled
+   py tools/ppu_loader.py <build>/EBOOT.elf -o <build>/out
+   py tools/ppu_lifter.py <build>/EBOOT.elf --functions <build>/out/EBOOT.functions.json --hle-stubs <build>/out/EBOOT.imports.json --code-end 0x115AAE4 --output <build>/recompiled
+   py ../../port/mark_huge_optnone.py <build>/recompiled
+   py ../../port/patch_setjmp.py <build>/recompiled
    ```
 4. **Lift SPU** (25 images embedded in the EBOOT, plus the 2 Wwise SPURS job
    binaries the game loads at run time. Get those by running once with
-   `SPU_DUMP_MISS=D:\LBPKBuild\jobmods`):
+   `SPU_DUMP_MISS=<build>\jobmods`):
    ```
-   py tools/extract_spu_images.py D:/LBPKBuild/EBOOT.elf --output D:/LBPKBuild/spu/images
-   py ../../port/register_spurs_jobs.py wrap --jobs D:/LBPKBuild/jobmods --images D:/LBPKBuild/spu/images
-   py tools/build_spu_workloads.py --images D:/LBPKBuild/spu/images --lifted D:/LBPKBuild/spu --out D:/LBPKBuild/spu/spu_workloads.c --constructor
-   py ../../port/register_spurs_jobs.py register --workloads D:/LBPKBuild/spu/spu_workloads.c
-   py ../../port/register_spu_tasks.py --eboot D:/LBPKBuild/EBOOT.elf --images D:/LBPKBuild/spu/images --workloads D:/LBPKBuild/spu/spu_workloads.c
+   py tools/extract_spu_images.py <build>/EBOOT.elf --output <build>/spu/images
+   py ../../port/register_spurs_jobs.py wrap --jobs <build>/jobmods --images <build>/spu/images
+   py tools/build_spu_workloads.py --images <build>/spu/images --lifted <build>/spu --out <build>/spu/spu_workloads.c --constructor
+   py ../../port/register_spurs_jobs.py register --workloads <build>/spu/spu_workloads.c
+   py ../../port/register_spu_tasks.py --eboot <build>/EBOOT.elf --images <build>/spu/images --workloads <build>/spu/spu_workloads.c
    ```
    Optional, after step 5 (libsre): wrap libsre's three SPURS policy modules
    (raw SPU code it DMAs to LS 0xA00) as images *before* the
@@ -81,29 +81,29 @@ the Windows 11 SDK, and RPCS3 with the game installed plus your own license.
    default -- lifted, 30 slows the race to ~1.4 FPS and 31/32 fall out of the
    dispatch -- so this only matters for working on them:
    ```
-   py -c "import sys;sys.path.insert(0,'tools');from wrap_spu_elf import wrap;b=open('D:/LBPKBuild/libsre/libsre_image.bin','rb').read();[open('D:/LBPKBuild/spu/images/spu_pm_libsre_%05X.elf'%o,'wb').write(wrap(b[o:o+n],base=0xA00,entry=0xA00)) for o,n in ((0x21480,8704),(0x23680,7744),(0x2A180,16000))]"
+   py -c "import sys;sys.path.insert(0,'tools');from wrap_spu_elf import wrap;b=open('<build>/libsre/libsre_image.bin','rb').read();[open('<build>/spu/images/spu_pm_libsre_%05X.elf'%o,'wb').write(wrap(b[o:o+n],base=0xA00,entry=0xA00)) for o,n in ((0x21480,8704),(0x23680,7744),(0x2A180,16000))]"
    ```
 5. **Sony's libsre (SPURS), firmware LLE.** It's derived from your own
-   firmware, so it stays in `D:\LBPKBuild` and never goes in the repo.
+   firmware, so it stays in `<build>` and never goes in the repo.
    Decrypt `dev_flash\sys\external\libsre.sprx` with
    `rpcs3.exe --decrypt <copy of libsre.sprx>`, which writes `libsre.prx`
    beside it. Then:
    ```
-   py tools/lift_prx.py <libsre.prx> --base 0x30000000 --output D:/LBPKBuild/libsre
+   py tools/lift_prx.py <libsre.prx> --base 0x30000000 --output <build>/libsre
    # libsre's own imports -> HLE stubs ([{library,nid,stub}] from libsre_imports.json)
-   py -c "import json;i=json.load(open('D:/LBPKBuild/libsre/libsre_imports.json'));json.dump([{'library':l,'nid':n.lower(),'stub':e.lower()} for l,m in i.items() for n,e in m.items()],open('D:/LBPKBuild/libsre/libsre_hle_stubs.json','w'))"
-   py tools/ppu_lifter.py D:/LBPKBuild/libsre/libsre_image.bin --raw --base 0x30000000 --toc 0x30039AB0 --functions D:/LBPKBuild/libsre/libsre_functions.json --hle-stubs D:/LBPKBuild/libsre/libsre_hle_stubs.json --symbol-prefix libsre_ --header-name libsre_recomp.h --source-name libsre_recomp.cpp --output D:/LBPKBuild/recomp_prx
-   ren D:\LBPKBuild\recomp_prx\libsre_recomp.cpp_000.cpp libsre_recomp_000.cpp
-   py ../../port/gen_prx_exports.py D:/LBPKBuild/libsre/libsre_exports.json --prefix libsre --out D:/LBPKBuild/recomp_prx/libsre_exports.c
+   py -c "import json;i=json.load(open('<build>/libsre/libsre_imports.json'));json.dump([{'library':l,'nid':n.lower(),'stub':e.lower()} for l,m in i.items() for n,e in m.items()],open('<build>/libsre/libsre_hle_stubs.json','w'))"
+   py tools/ppu_lifter.py <build>/libsre/libsre_image.bin --raw --base 0x30000000 --toc 0x30039AB0 --functions <build>/libsre/libsre_functions.json --hle-stubs <build>/libsre/libsre_hle_stubs.json --symbol-prefix libsre_ --header-name libsre_recomp.h --source-name libsre_recomp.cpp --output <build>/recomp_prx
+   ren <build>\recomp_prx\libsre_recomp.cpp_000.cpp libsre_recomp_000.cpp
+   py ../../port/gen_prx_exports.py <build>/libsre/libsre_exports.json --prefix libsre --out <build>/recomp_prx/libsre_exports.c
    # libsre's two SPU images (the SPURS kernel among them) join the SPU lift in step 4:
-   py tools/extract_spu_images.py <libsre.prx> --output D:/LBPKBuild/libsre/spu
-   copy D:\LBPKBuild\libsre\spu\spu_000*.elf -> D:\LBPKBuild\spu\images\libsre_spu_000*.elf, then rerun step 4
+   py tools/extract_spu_images.py <libsre.prx> --output <build>/libsre/spu
+   copy <build>\libsre\spu\spu_000*.elf -> <build>\spu\images\libsre_spu_000*.elf, then rerun step 4
    ```
    `port/build.cmd` passes `LBPK_PRX_DIR`. `port/stubs.cpp` loads the image at
    start-up from `$LBPK_LIBSRE_IMAGE` (default
-   `D:/LBPKBuild/libsre/libsre_image.bin`). `PS3_HLE_SPURS=1` runs the old HLE
+   `<build>/libsre/libsre_image.bin`). `PS3_HLE_SPURS=1` runs the old HLE
    SPURS instead.
-6. **VFS**: `D:\LBPKBuild\vfs` holds junctions `PS3_GAME`, `USRDIR` and
+6. **VFS**: `<build>\vfs` holds junctions `PS3_GAME`, `USRDIR` and
    `game\NPUA80848` that point into RPCS3's `dev_hdd0\game\NPUA80848`, plus empty
    `home\` and `cache\` directories. Game writes land in the real RPCS3 game folder.
    **Also** junction `game\NPUA80848_INST\USRDIR\DATA\ROM` to
@@ -188,11 +188,11 @@ The game window has a menu bar (**F10** brings it back in borderless fullscreen)
   `rsx_d3d12_backend.c` `dof_skip_draw`, logged once as `[DOF]`. In the
   Gardens race it matches only that pass.
 - Everything applies immediately and is saved to
-  `D:\LBPKBuild\build\lbpk_settings.ini`. `$PS3_SETTINGS` overrides that path.
+  `<build>\build\lbpk_settings.ini`. `$PS3_SETTINGS` overrides that path.
 - **Tools -> Export track** (the Tools menu is always shown now; the
   old frame-capture exports -- Export scene as .glb / .gltf and Record whole
   scene -- are gone). During a race it captures the next frame into
-  `D:\LBPKBuild\build\exports\tracks\capture_<TRACK>` (render targets with
+  `<build>\build\exports\tracks\capture_<TRACK>` (render targets with
   alpha, DXT textures), then runs `port\trk_to_gltf.py` on the track file the
   game loaded (the last `.TRK` opened, recorded in `sys_fs_open`) with that
   capture: placed scenery, the environment, the road, terrain and water go to
@@ -230,7 +230,7 @@ The game window has a menu bar (**F10** brings it back in borderless fullscreen)
   toolkit's NP client (`libs/network/np_psnr.c`) talks to; *Local* runs
   `local_server` (default `<exe dir>\psnr\psnr.exe`) in a job object so it stops
   with the game. Startup calls `np_psnr_setup(NULL, server)` before the title runs.
-  To build psnr: Go 1.22+ (a portable Go is in `D:\LBPKBuild\tools\go`), then
+  To build psnr: Go 1.22+ (a portable Go is in `<build>\tools\go`), then
   `go build -o <exe dir>\psnr\psnr.exe ./server` in the psnr source.
 - **Settings -> Discord Rich Presence** (`[discord] rich_presence`, `client_id`):
   shows "Racing / <track>", "In the pod", "Track Studio", etc. in Discord. It
@@ -347,15 +347,15 @@ The game window has a menu bar (**F10** brings it back in borderless fullscreen)
 | `PERF=1` `gpuwait` / `present` | Time render_frame waits on the GPU, and Present + next-frame fence |
 | `[TEXSLOTS]` (stderr, always on) | The per-batch texture pool (1024) ran out; that texture was not uploaded |
 | `scripted_run.ps1 -Spam "<mask>:<on>:<off>"` | A `PAD_SPAM` of your own, e.g. `"0x4000:3000:3"` holds the accelerator through the tutorial's "Hold your accelerator" step, which pulsed ✕ (`-SpamX`) never passes |
-| `scripted_run.ps1 -WorkDir D:\LBPKBuild\testpod` | A copy of the user's save (pod, menus) for tests; never point `-WorkDir` at `D:\LBPKBuild` itself |
-| `port/scripted_run.ps1 -WorkDir <dir>` | Game working directory, default `D:\LBPKBuild\testrun`: test runs keep their own save (`<dir>\gamedata`) and never touch the one `port\run.cmd` plays with. Delete `<dir>\gamedata` for a first-boot profile (straight into the tutorial race). SPU halt dumps are on by default (`<OutDir>\spu_halts`) |
+| `scripted_run.ps1 -WorkDir <build>\testpod` | A copy of the user's save (pod, menus) for tests; never point `-WorkDir` at `<build>` itself |
+| `port/scripted_run.ps1 -WorkDir <dir>` | Game working directory, default `<build>\testrun`: test runs keep their own save (`<dir>\gamedata`) and never touch the one `port\run.cmd` plays with. Delete `<dir>\gamedata` for a first-boot profile (straight into the tutorial race). SPU halt dumps are on by default (`<OutDir>\spu_halts`) |
 | `VS_PRECISE=1` | Compile vertex programs with `precise` temporaries (position invariance between passes) |
 | `SCENE_RECORD=<start s>:<seconds>` | Whole-scene recording without the menu (Tools > Record whole scene). The start time counts from the first rendered frame, not from launch. The CPU vertex interpreter is slow, so 90 s of racing gives roughly 15 recorded frames |
 | `SCENE_VP_BASE=<n>` | Whole-scene recording: read the world→clip matrix from c&lt;n&gt;..c&lt;n+3&gt; of every draw. Default: scan c256..c296 of each draw for a camera matrix (perspective z≈w rows, unit-length w row, and the camera position in c281 maps to clip ≈ 0); draws without one reuse the nearest carrier draw in the same frame. The old default c296..c299 holds unrelated parameters, which put ~250 of 1,500 meshes at 1e19+ units. Vertices behind the camera are kept, and a mesh is exported once it is seen at the same world position (within 0.35 units) in two different frames |
 | `SCENE_REC_DBG=1` / `SCENE_REC_DUMP=<file>` | Whole-scene recording diagnostics (per-draw log / vertex-constant dump). Very slow |
 | `DS_CONV_BOUND=0` | Skip refreshing a depth buffer's sampled colour copy while it is still the bound depth target (old behaviour; the copy then lags one pass) |
 | `FRONT_COPY=0` / `RT_READ_COLOR=1` | Flicker fixes off: present the scanout buffer at frame end instead of copying it at the flip / populate fresh RGBA8 render targets from guest memory |
-| `PS3_CRASH_DIR` | Where an unhandled crash writes its minidump (default `D:\LBPKBuild\crashes`); `port/run.cmd` also logs every launch to `D:\LBPKBuild\logs` |
+| `PS3_CRASH_DIR` | Where an unhandled crash writes its minidump (default `<build>\crashes`); `port/run.cmd` also logs every launch to `<build>\logs` |
 | SPU diff test on Windows | RPCS3 source cloned outside the repo (it's GPL; never commit it or anything built from it). With VS BuildTools clang 19, two local edits to that clone are needed: in `rpcs3/util/types.hpp` wrap the `union __m128; union __m128i; struct __m128d;` forward declarations in `#ifndef __clang__`, and in `rpcs3/util/asm.hpp` give clang `_div128`/`_udiv128` (via `__int128`); also `git submodule update --init --depth 1 3rdparty/asmjit/asmjit`. Then follow `runtime/spu/tests/build_diff_test.sh` (clang, `-ffp-model=strict -msse4.1 -mavx2 -mfma`) |
 | `SPU_HALT_DUMP=<dir>` | At an SPU `halt` (assert) in the interpreter: whole LS (`halt_<pc>_<n>.ls`) and all GPRs (`.txt`), first 4 |
 | `PAD_TRACE=1` | Log every 2000th `cellPadGetData` call (port, init state) |
@@ -370,12 +370,12 @@ Every model in the game's model packs can be exported offline (no emulation)
 with ennuo's UFG tools (https://github.com/ennuo/ufg, MIT), then dropped into
 a Unity project as .gltf files with shared textures:
 
-1. Tools, outside the repo: `git clone https://github.com/ennuo/ufg D:\LBPKBuild\ufg`,
+1. Tools, outside the repo: `git clone https://github.com/ennuo/ufg <build>\ufg`,
    then build with Maven (`mvn -DskipTests package`; a portable Maven 3.9.9 is in
-   `D:\LBPKBuild\tools`). Needs Java 17+.
+   `<build>\tools`). Needs Java 17+.
 2. `py port\export_models.py` exports all 79 model packs (themes, roads,
    environments, karts, characters, decorations, FX) to
-   `D:\LBPKBuild\export\models\<PACK>\<MODEL>.GLB`, about 10,000 models with
+   `<build>\export\models\<PACK>\<MODEL>.GLB`, about 10,000 models with
    their textures embedded (95% textured; `--only <substr>` for one pack). It
    passes each pack the texture packs in its folder, subfolders
    (`TEXTURES\RESLO` for karts/characters) and parent (environment `PANOn`),
@@ -392,7 +392,7 @@ a Unity project as .gltf files with shared textures:
    `Packages/manifest.json` (the last version that supports 2021.3/2022.3;
    6.21 needs Unity 6). Models import as prefabs with glTF PBR materials.
 
-Verified in a throwaway project (`D:\LBPKBuild\unityverify`, Unity
+Verified in a throwaway project (`<build>\unityverify`, Unity
 2022.3.22f1, batch mode): 635 Gardens + road models import with no glTFast
 report items, and a rendered preview shows them upright and textured. Scale is
 the game's units (a garden gnome is about 9.5 tall).
@@ -405,9 +405,9 @@ placed scenery exactly: objects (chunk `0x9B4B3EA8`: position, scale, yaw)
 -> transform nodes (`0x40836EF7`, local matrix) -> scene models
 (`0xA0EA6E2E`) -> model IDs in any model pack, checked against the world
 matrices the running game builds. It writes one glTF scene
-(`D:\LBPKBuild\export\tracks\TRACK_<NAME>\<NAME>.GLB`, models instanced, Track
+(`<build>\export\tracks\TRACK_<NAME>\<NAME>.GLB`, models instanced, Track
 Studio's invisible logic gadgets left out unless `--all`), which
-`glb_to_unity.py <project> TRACK_<NAME> --src D:\LBPKBuild\export\tracks`
+`glb_to_unity.py <project> TRACK_<NAME> --src <build>\export\tracks`
 imports like a pack. Tutorial Loop: 409 placed models (45 distinct), 644
 gadgets skipped, 217 references to 5 model IDs found in no pack. Not yet
 rebuilt from the file alone: the terrain shape. The track stores Track Studio
@@ -451,7 +451,7 @@ become transparent Standard materials in Unity. Not exported: 38 model IDs
 (217 references in Tutorial Loop) that exist in no game file -- the game
 builds those meshes at run time.
 
-All 111 track files build (2026-11-20; `D:\LBPKBuild\export\alltracks\summary.txt`):
+All 111 track files build (2026-11-20; `<build>\export\alltracks\summary.txt`):
 58 have a road, 12 road styles. Fixes found that way: the spline count at
 +0x44 is a u16 (the high half is a flag 0-2) and battle arenas have none; the
 part name's number picks the road variant (`Track_Edge_SkySidewalk02` ->
@@ -789,7 +789,7 @@ points in its local space). Material borders are hard edges for now.
     copies held the walker up for seconds; the guest's command-ring recycle
     then gave up ("fifo recycle: drain stalled", walker get == put == 0, the
     ring's commands lost) and the game hung loading Garden Grip from the pod,
-    3 runs in 4. The repro (user's save copy in `D:\LBPKBuild\testpod`,
+    3 runs in 4. The repro (user's save copy in `<build>\testpod`,
     `LBPK_TEST_RACE=100`, X every 2 s from 5-45 s) now passes 4 of 4. The same
     flush at label/semaphore/reference writes (`rsx_d3d12_sync_point`) is off
     unless `RT_WRITEBACK_SYNC=1`. A `[STALL]` line after "drain stalled" names
@@ -994,7 +994,7 @@ points in its local space). Material borders are hard edges for now.
       `SPU_LOCKLINE_STRIPED=1` turns it on; off = the old single lock. The first A/B run used an older off-switch that took all
       64 stripes per store (6.5 FPS); it is fixed in source but not rebuilt.
       Next: rebuild, A/B `SPU_LOCKLINE_STRIPED=0/1`, with and without the
-      policy modules, checking for hangs (logs `D:\LBPKBuild\mystr_*`).
+      policy modules, checking for hangs (logs `<build>\mystr_*`).
       First results with stripes on (`RT_WRITEBACK=0`, `D3D12_VSYNC=0
       D3D12_FPS_CAP=60`): 31.0 and 31.2 FPS race mean, and 30.4 with the
       policy modules lifted (about 20 with the single lock), no hangs, halts

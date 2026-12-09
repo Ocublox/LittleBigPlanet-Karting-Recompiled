@@ -18,11 +18,12 @@ import os
 import re
 import subprocess
 import sys
+import lbpk_paths   # LBPK_BUILD_DIR / RPCS3_DIR (see lbpk_paths.py)
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--data", default=r"D:\LBPKBuild\vfs\game\NPUA80848\USRDIR\DATA")
-ap.add_argument("--out", default=r"D:\LBPKBuild\export\models")
-ap.add_argument("--ufg", default=r"D:\LBPKBuild\ufg\exporter\target\ufg-exporter-0.1.jar")
+ap.add_argument("--data", default=lbpk_paths.build("vfs", "game", "NPUA80848", "USRDIR", "DATA"))
+ap.add_argument("--out", default=lbpk_paths.build("export", "models"))
+ap.add_argument("--ufg", default=lbpk_paths.build("ufg", "exporter", "target", "ufg-exporter-0.1.jar"))
 ap.add_argument("--only", default="", help="only packs whose path contains this (case-insensitive)")
 a = ap.parse_args()
 

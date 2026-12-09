@@ -38,7 +38,8 @@
  * Built only when the port is configured with LBPK_PRX_DIR (the lifted libsre
  * stays outside the repository: it is derived from your firmware). The
  * relocated image is read at start-up from $LBPK_LIBSRE_IMAGE (default
- * D:/LBPKBuild/libsre/libsre_image.bin). PS3_HLE_SPURS=1 keeps the HLE. */
+ * <work folder>/libsre/libsre_image.bin: $LBPK_BUILD_DIR, else the folder
+ * above the exe's). PS3_HLE_SPURS=1 keeps the HLE. */
 #ifdef LBPK_HAVE_LIBSRE
 #include "../tools/ps3recomp/runtime/prx/prx_loader.h"
 #include <windows.h>
@@ -66,7 +67,18 @@ extern "C" void ps3_load_prx_modules(void)
         return;
     }
     const char* path = std::getenv("LBPK_LIBSRE_IMAGE");
-    if (!path || !*path) path = "D:/LBPKBuild/libsre/libsre_image.bin";
+    static char defpath[MAX_PATH + 40];
+    if (!path || !*path) {
+        const char* work = std::getenv("LBPK_BUILD_DIR");
+        if (work && *work) std::snprintf(defpath, sizeof defpath, "%s\\libsre\\libsre_image.bin", work);
+        else {
+            GetModuleFileNameA(NULL, defpath, MAX_PATH);
+            char* s = std::strrchr(defpath, '\\'); if (s) *s = 0;    /* <work>\build */
+            s = std::strrchr(defpath, '\\'); if (s) *s = 0;          /* <work> */
+            std::strncat(defpath, "\\libsre\\libsre_image.bin", sizeof defpath - std::strlen(defpath) - 1);
+        }
+        path = defpath;
+    }
     uint32_t size = 0;
     uint8_t* image = prx_image_load_file(path, &size);
     if (!image) {

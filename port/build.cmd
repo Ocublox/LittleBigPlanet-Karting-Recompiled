@@ -1,18 +1,29 @@
 @echo off
 rem Configure and build LBPKRecomp with clang-cl + Ninja.
-rem Lifted code lives in D:\LBPKBuild\recompiled, build output in D:\LBPKBuild\build
-rem (both kept outside OneDrive on purpose).
+rem Lifted code lives in %LBPK_BUILD_DIR%\recompiled, build output in
+rem %LBPK_BUILD_DIR%\build. LBPK_BUILD_DIR defaults to a folder named LBPKBuild
+rem next to this repository (see port\lbpk_paths.py).
 setlocal
 set "PORT=%~dp0"
 set "SDK=%PORT%..\tools\ps3recomp"
-set "BUILD=D:\LBPKBuild\build"
-set "RECOMP=D:\LBPKBuild\recompiled"
-set "SPU=D:\LBPKBuild\spu"
+if not defined LBPK_BUILD_DIR for %%d in ("%PORT%..\..") do set "LBPK_BUILD_DIR=%%~fd\LBPKBuild"
+rem If the work folder is a junction/symlink, use its target: CMake's cache
+rem records one spelling of the path, and another spelling of the same folder
+rem would reconfigure (and recompile) everything.
+for /f "usebackq delims=" %%t in (`powershell -NoProfile -Command "$i = Get-Item -LiteralPath $env:LBPK_BUILD_DIR -ErrorAction SilentlyContinue; if ($i -and $i.LinkType) { @($i.Target)[0] } elseif ($i) { $i.FullName }"`) do set "LBPK_BUILD_DIR=%%t"
+set "BUILD=%LBPK_BUILD_DIR%\build"
+set "RECOMP=%LBPK_BUILD_DIR%\recompiled"
+set "SPU=%LBPK_BUILD_DIR%\spu"
 rem Lifted libsre (firmware LLE); leave the directory empty/missing for HLE SPURS.
-set "PRX=D:\LBPKBuild\recomp_prx"
+set "PRX=%LBPK_BUILD_DIR%\recomp_prx"
 
-call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
-set "PATH=C:\Program Files\CMake\bin;%LOCALAPPDATA%\Microsoft\WinGet\Links;%PATH%"
+rem Visual Studio's x64 build environment: VCVARS if set, else the newest
+rem install with the C++ tools, found with vswhere.
+if not defined VCVARS (
+  for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VCVARS=%%i\VC\Auxiliary\Build\vcvars64.bat"
+)
+call "%VCVARS%" >nul || exit /b 1
+set "PATH=%ProgramFiles%\CMake\bin;%LOCALAPPDATA%\Microsoft\WinGet\Links;%PATH%"
 
 rem Configure every time: cheap, and keeps cache paths in sync with this script.
 cmake -S "%PORT%." -B "%BUILD%" -G Ninja ^

@@ -8,7 +8,7 @@ the normal optimisation level.
 
 Run after every relift (it is idempotent):
 
-    python mark_huge_optnone.py D:/LBPKBuild/recompiled [--threshold 8000]
+    python mark_huge_optnone.py <build>/recompiled [--threshold 8000]
 """
 import argparse
 import pathlib

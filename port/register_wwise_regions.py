@@ -22,8 +22,8 @@ registered with spu_overlay_register_region_reloc(EA, span, canon, image id):
 a GET of that EA at any LS address makes the lifted copy resident.
 SPU_WWISE_REGIONS=0 at run time leaves them to the interpreter (A/B).
 
-    py register_wwise_regions.py --eboot D:/LBPKBuild/EBOOT.elf \\
-        --spu D:/LBPKBuild/spu --workloads D:/LBPKBuild/spu/spu_workloads.c
+    py register_wwise_regions.py --eboot <build>/EBOOT.elf \\
+        --spu <build>/spu --workloads <build>/spu/spu_workloads.c
 
 Run after the other SPU steps; idempotent (re-lifts with --relift).
 """

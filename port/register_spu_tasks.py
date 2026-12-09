@@ -13,8 +13,8 @@ region (spu_overlay_register_region: source EA, span, image id), the way
 ps3recomp's Yakuza port does by hand. A GET from that EA into LS makes the
 image resident, and dispatch then runs its lifted functions.
 
-    py register_spu_tasks.py --eboot D:/LBPKBuild/EBOOT.elf \\
-        --images D:/LBPKBuild/spu/images --workloads D:/LBPKBuild/spu/spu_workloads.c
+    py register_spu_tasks.py --eboot <build>/EBOOT.elf \\
+        --images <build>/spu/images --workloads <build>/spu/spu_workloads.c
 
 Run after build_spu_workloads.py (and register_spurs_jobs.py register). It
 edits spu_workloads.c in place and is idempotent.

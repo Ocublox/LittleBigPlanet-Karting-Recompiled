@@ -1,6 +1,8 @@
 # Run the port for a while, screenshot its window at intervals, then stop it.
 #   powershell -File run_and_shoot.ps1 [-Seconds 90] [-Shots 3]
-param([int]$Seconds = 90, [int]$Shots = 3, [string]$OutDir = "D:\LBPKBuild\shots")
+param([int]$Seconds = 90, [int]$Shots = 3, [string]$OutDir = "")
+. "$PSScriptRoot\lbpk_paths.ps1"   # $LbpkBuild, $Rpcs3Dir (LBPK_BUILD_DIR / RPCS3_DIR)
+if (-not $OutDir) { $OutDir = Join-Path $LbpkBuild 'shots' }
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 Add-Type -AssemblyName System.Drawing
@@ -15,12 +17,12 @@ public static class W {
 "@
 [W]::SetProcessDPIAware() | Out-Null
 
-$env:PS3_VFS_ROOT  = "D:\LBPKBuild\vfs"
-$env:PS3_HDD1_ROOT = "D:\LBPKBuild\vfs\cache"
-$env:PS3_DEV_FLASH = "C:\Program Files\RPCS3\dev_flash"
-$p = Start-Process -FilePath "D:\LBPKBuild\build\LBPKRecomp.exe" -ArgumentList "D:\LBPKBuild\EBOOT.elf" `
-     -WorkingDirectory "D:\LBPKBuild" -PassThru `
-     -RedirectStandardOutput "D:\LBPKBuild\run.out.log" -RedirectStandardError "D:\LBPKBuild\run.err.log"
+$env:PS3_VFS_ROOT  = "$LbpkBuild\vfs"
+$env:PS3_HDD1_ROOT = "$LbpkBuild\vfs\cache"
+$env:PS3_DEV_FLASH = "$Rpcs3Dir\dev_flash"
+$p = Start-Process -FilePath "$LbpkBuild\build\LBPKRecomp.exe" -ArgumentList "$LbpkBuild\EBOOT.elf" `
+     -WorkingDirectory "$LbpkBuild" -PassThru `
+     -RedirectStandardOutput "$LbpkBuild\run.out.log" -RedirectStandardError "$LbpkBuild\run.err.log"
 
 $step = [Math]::Max(1, [int]($Seconds / $Shots))
 for ($i = 1; $i -le $Shots; $i++) {
