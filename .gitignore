@@ -1,0 +1,24 @@
+# Copyrighted game files -- never commit
+ICON0.PNG
+PIC1.PNG
+PARAM.SFO
+PS3LOGO.DAT
+TROPDIR/
+USRDIR/
+*.elf
+*.ELF
+*.BIN
+*.edat
+*.EDAT
+*.rap
+*.rifkey
+
+# ps3recomp is its own git checkout
+tools/ps3recomp/
+
+# Generated / build output (lives on D:\LBPKBuild, but just in case)
+recompiled/
+build/
+out/
+vfs/
+analysis/*.png

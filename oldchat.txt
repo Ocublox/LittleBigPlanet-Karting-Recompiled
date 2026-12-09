@@ -1,0 +1,100 @@
+
+cmd via bash just opens a shell; use PowerShell’s junction instead.
+
+The disc path is mapped. I added a junction, vfs\USRDIR, that points at the game’s real USRDIR. The runtime was turning /dev_bdvd/PS3_GAME/USRDIR/... into vfs\USRDIR\..., and my VFS only had the game\NPUA80848 junctions, so the movie file wasn’t found.
+
+In a 120 s run, BOOTINSTALL.BIK now opens (open OK) and there are no failed file opens. After that the D3D12 window opens and the game submits its first RSX commands, including surface clears and label writes. It starts the trophy and auto-load threads and keeps reading config and XML files. There was no crash.
+
+I haven’t looked at what the window shows, so I can’t say whether anything is on screen yet. The README has a one-line note about the new junction. Game writes still land in the real game folder through the junctions.
+
+Added a junction `vfs\USRDIR` pointing at the game's `USRDIR`, so `BOOTINSTALL.BIK` and other `/USRDIR/...` paths now open. A 120 s run showed no failed opens and no crash. The D3D12 window opens and the first RSX frames are submitted. I haven't looked at what the window shows.
+Look at the game window to see what it's rendering?
+Yes, look
+Yes, look
+
+The window opens but is solid black after 75 s. Next I’m checking the log to see whether the game is drawing and flipping frames or stuck waiting.
+
+Checking the black screen: the main thread ends up waiting on join of the render-init thread (tid 14). I’m using the runtime’s breadcrumb tracing to see where tid 14 is stuck.
+
+That fallback command hung waiting on stdin; stopping it and using the Edit tool instead.
+
+Still on the black screen: the render-init thread (tid 14) polls GCM label 0x40, which the RSX emulation never writes. I’m reading how the FIFO is consumed to see why that command isn’t executed.
+
+Rebuilt with longjmp logging for all threads. Running it now to see whether the render threads hit the game’s exception path.
+
+Game window after 75 s: solid black
+
+
+The window is solid black after 75 s of running (screenshot above, also saved as analysis/window_black_run.png). The game isn’t crashing and the process stays alive.
+
+Why it’s black:
+
+The main thread ends up waiting for the render-init thread (tid 14) to finish.
+Tid 14 posts messages to the game’s own render thread (tid 13). It then polls GCM label 0x40 (address 0x20000400) until it becomes non-zero. That label is never written, so tid 14 loops forever.
+The RSX emulation isn’t what’s stuck. The command pointers (get, put, the context’s current) all sit at 0x51C, so everything the game wrote has been executed. The game never writes the command that would set label 0x40.
+Tid 13 is idle in its message loop and has already replied to tid 14. longjmp is only used by the main thread, so the exception path isn’t involved.
+What I changed:
+
+Join-hang dump: a one-shot dump in sys_ppu_thread.c (original kept as .orig). If a join waits more than 20 s, it prints the guest stack of every live thread.
+Longjmp logging: the longjmp log in stubs.cpp now covers the first 600 calls instead of 20.
+README: the findings are in “Debug session 5”.
+Next I’d look at which messages tid 13 handles for the last frame, and why none of them produces a fence. The likely causes are a result it’s waiting on from an SPU job, an unresolved system function returning a bad value, or a resource that failed to load.
+
+
+sys_ppu_thread.c
+19 additions, 1 deletion
++19
+−1
+The game window is solid black after 75 s. The process stays alive and the RSX side looks healthy. The game's frame thread waits for a GPU fence (label 0x40) that its render thread never queues, so I haven't found why. The README is updated.
+Dig into why the render thread (tid 13) never queues that fence?
+Yes, dig in
+Yes, dig in
+
+Built with message logging on the render-thread queue. Running it to compare what tid 14 posts against what tid 13 receives.
+
+Stuck on one question: who is supposed to make label 0x40 non-zero before tid 14 starts polling it. Reading the main thread’s frame code at 0xA6F8xx, which calls the same per-frame setup.
+
+Progress: with labels initialised to a non-zero value the render thread now loops through frames. Checking the window with that setting.
+
+Ran 2 commands, read shot_3_b.png
+The game renders. That’s the LittleBigPlanet Karting boot screen (kart on a hill at sunrise). Making the label initialisation the default, removing my message-logging diagnostics, and rebuilding.
+
+First rendered frame: the game's boot/loading screen
+
+
+Verifying the default (no env var set) still renders, and checking how far the game gets.
+
+Ran 3 commands, read shot_7_c.png
+The game now renders. The window shows the animated LittleBigPlanet Karting boot screen: a kart on a hill at sunrise, with the glow rays moving between frames (screenshot above, also saved as analysis/window_first_frame.png). It ran 120 s on the default settings and didn’t crash.
+
+The cause: the runtime started all GCM labels at 0. The game’s frame function waits for the previous frame’s fence label to be non-zero before it draws. Its first frame waits on label 0x40, which nothing had ever written, so the render-init thread looped forever. I traced it by logging the messages passed between tid 14 and tid 13. All five of tid 14’s messages reached tid 13, and the callback for label 0x41 ran. That showed the stall was the wait on label 0x40, not the render thread.
+
+The fix: _cellGcmInitBody in tools/ps3recomp/libs/video/cellGcmSys.c now fills labels 0–255 with 0x1337C0D3 by default. I took that value from memory of how RPCS3 initialises them, so it’s a recollection rather than something I checked. You can override it with GCM_LABEL_INIT=<hex>. The original file is saved as cellGcmSys.c.orig.
+
+Cleanup: I removed my temporary message logging from ppu_recomp_020.cpp and restored it from the saved copy, then rebuilt. The README has the details.
+
+What I haven’t checked:
+
+Anything past the boot screen.
+Input and audio.
+The null read at NULL+4 from func_002048C8.
+The five unresolved system-function IDs (0x91A1BEAA, 0xA9A079E0, 0x45FE2FCE, 0xFAA275A4, 0xDD0C1E09).
+The game now renders: the window shows the animated LittleBigPlanet Karting boot screen. The black screen was caused by GCM labels starting at 0, so the first frame's fence wait never finished; they now start at 0x1337C0D3. It ran 120 s with the default settings. Beyond the boot screen, input, audio and gameplay are untested.
+Run longer to see what happens after the boot screen?
+Yes, run longer
+Yes, run longer
+
+Backslashes got eaten by sed; fixing that line directly.
+
+The edit failed but the run still happened, and the 14 screenshots cover 7 minutes. Looking at several of them.
+
+The picture ends up solid white. Checking when it changed, by measuring average brightness per screenshot.
+
+Are you able to add a button that exports the currently loaded scene like the pod or a track into a glb or gltf to the track and be inported into blender or unity?
+
+I’m splitting the green-tint investigation into its own session so I can answer your exporter question here; the lead there is the tonemap pass’s colour lookup table.
+
+Handed off to a new session
+Fix the green boost tint in LBP Karting
+Answering your question needs a look at what the renderer can hand to an exporter. That’s the decoded vertices, the vertex shaders and the textures. First, the shape of a decompiled vertex shader.
+
