@@ -1,5 +1,7 @@
-# LBPKRecomp
+## Status 
+Game runs but has some graphical issues
 
+# LBPKRecomp
 Static recompilation of **LittleBigPlanet Karting** (NPUA80848, PSN) on
 [ps3recomp](https://github.com/sp00nznet/ps3recomp).
 
